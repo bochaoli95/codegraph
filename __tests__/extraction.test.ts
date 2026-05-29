@@ -10,12 +10,12 @@ import * as path from 'path';
 import * as os from 'os';
 import { CodeGraph } from '../src';
 import { extractFromSource, scanDirectory } from '../src/extraction';
-import { detectLanguage, isLanguageSupported, getSupportedLanguages, initGrammars, loadAllGrammars } from '../src/extraction/grammars';
+import { detectLanguage, isLanguageSupported, getSupportedLanguages, initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { normalizePath } from '../src/utils';
 
 beforeAll(async () => {
   await initGrammars();
-  await loadAllGrammars();
+  await loadGrammarsForLanguages(getSupportedLanguages().filter((lang) => lang !== 'al'));
 });
 
 // Create a temporary directory for each test
@@ -56,6 +56,10 @@ describe('Language Detection', () => {
 
   it('should detect Java files', () => {
     expect(detectLanguage('Main.java')).toBe('java');
+  });
+
+  it('should detect AL files', () => {
+    expect(detectLanguage('SalesHelper.al')).toBe('al');
   });
 
   it('should detect C files', () => {
@@ -123,6 +127,7 @@ describe('Language Support', () => {
     expect(languages).toContain('go');
     expect(languages).toContain('rust');
     expect(languages).toContain('java');
+    expect(languages).toContain('al');
     expect(languages).toContain('csharp');
     expect(languages).toContain('php');
     expect(languages).toContain('ruby');
