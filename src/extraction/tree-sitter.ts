@@ -1691,7 +1691,7 @@ export class TreeSitterExtractor {
           // Go uses selector_expression with 'field', JS/TS uses member_expression with 'property'
           // Kotlin uses navigation_expression with navigation_suffix > simple_identifier
           // C/C++ use field_expression for both `obj.method()` and `ptr->method()`
-          let property = getChildByField(func, 'property') || getChildByField(func, 'field');
+          let property = getChildByField(func, 'property') || getChildByField(func, 'field') || getChildByField(func, 'member');
           if (!property) {
             const child1 = func.namedChild(1);
             // Kotlin: navigation_suffix wraps the method name — extract simple_identifier from it

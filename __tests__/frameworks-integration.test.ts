@@ -3,11 +3,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { CodeGraph } from '../src';
-import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
+import { getSupportedLanguages, initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
 beforeAll(async () => {
   await initGrammars();
-  await loadAllGrammars();
+  await loadGrammarsForLanguages(getSupportedLanguages().filter((lang) => lang !== 'al'));
 });
 
 describe('Django end-to-end framework extraction', () => {

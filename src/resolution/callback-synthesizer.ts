@@ -1091,6 +1091,54 @@ function ginMiddlewareChainEdges(queries: QueryBuilder, ctx: ResolutionContext):
  * Fabric native-impl + MyBatis Java↔XML + Gin middleware chain). Returns the
  * count added. Never throws into indexing — callers wrap in try/catch.
  */
+function parentContainerName(queries: QueryBuilder, node: Node): string | null {
+  for (const edge of queries.getIncomingEdges(node.id, ['contains'])) {
+    const parent = queries.getNodeById(edge.source);
+    if (
+      parent &&
+      parent.language === node.language &&
+      (parent.kind === 'class' || parent.kind === 'interface' || parent.kind === 'enum')
+    ) {
+      return parent.name;
+    }
+  }
+  return null;
+}
+
+function businessCentralEventEdges(queries: QueryBuilder): Edge[] {
+  const methods = queries.getNodesByKind('method').filter((n) => n.language === 'al');
+  const publishers = new Map<string, Node>();
+  for (const method of methods) {
+    if (!method.decorators?.some((d) => d === 'IntegrationEvent' || d === 'BusinessEvent')) continue;
+    const parent = parentContainerName(queries, method);
+    if (!parent) continue;
+    publishers.set(`${parent}::${method.name}`, method);
+  }
+
+  const edges: Edge[] = [];
+  for (const method of methods) {
+    for (const decorator of method.decorators ?? []) {
+      const match = decorator.match(/^EventSubscriber:(.+)::([^:]+)$/);
+      if (!match) continue;
+      const publisher = publishers.get(`${match[1]}::${match[2]}`);
+      if (!publisher || publisher.id === method.id) continue;
+      edges.push({
+        source: publisher.id,
+        target: method.id,
+        kind: 'calls',
+        line: method.startLine,
+        provenance: 'heuristic',
+        metadata: {
+          synthesizedBy: 'businesscentral-event-subscriber',
+          publisher: match[1],
+          event: match[2],
+        },
+      });
+    }
+  }
+  return edges;
+}
+
 export function synthesizeCallbackEdges(queries: QueryBuilder, ctx: ResolutionContext): number {
   const fieldEdges = fieldChannelEdges(queries, ctx);
   const emitterEdges = eventEmitterEdges(ctx);
@@ -1105,6 +1153,7 @@ export function synthesizeCallbackEdges(queries: QueryBuilder, ctx: ResolutionCo
   const fabricNativeEdges = fabricNativeImplEdges(ctx);
   const mybatisEdges = mybatisJavaXmlEdges(queries);
   const ginEdges = ginMiddlewareChainEdges(queries, ctx);
+  const businessCentralEdges = businessCentralEventEdges(queries);
 
   const merged: Edge[] = [];
   const seen = new Set<string>();
@@ -1122,6 +1171,7 @@ export function synthesizeCallbackEdges(queries: QueryBuilder, ctx: ResolutionCo
     ...fabricNativeEdges,
     ...mybatisEdges,
     ...ginEdges,
+    ...businessCentralEdges,
   ]) {
     const key = `${e.source}>${e.target}`;
     if (seen.has(key)) continue;
